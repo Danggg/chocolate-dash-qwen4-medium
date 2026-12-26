@@ -1,0 +1,75 @@
+<!DOCTYPE html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Chocolate Dash</title><style>
+html,body{margin:0;height:100%;overflow:hidden;background:#6abf4b;touch-action:none}
+canvas{display:block}
+</style></head><body><canvas id=c></canvas><script>
+const cv=document.getElementById('c'),X=cv.getContext('2d');let W,H;
+function fit(){W=cv.width=innerWidth;H=cv.height=innerHeight;}fit();onresize=fit;
+const BIN={x:0,y:0,r:44};function placeBin(){BIN.x=W/2;BIN.y=H-80;}
+let AC=null;function sfx(f0,f1,d,type,v){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;
+o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(f1,1),t+d);
+g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d);}
+const pop=()=>sfx(700,1100,.12,'square',.15),drop=()=>sfx(220,60,.4,'sine',.3),lvlSfx=()=>{sfx(523,523,.1,'triangle',.2);setTimeout(()=>sfx(659,659,.1,'triangle',.2),110);setTimeout(()=>sfx(784,784,.15,'triangle',.2),220);},gold=()=>sfx(900,1800,.25,'triangle',.2);
+let mode=0,score=0,hearts=3,lvl=1,resc=0,ants=[],crumbs=[],msg='',msgT=0,rush=0,spawnT=0,last=0,best=0;
+const PEOPLE=[];function mkPeople(){PEOPLE.length=0;const cols=['#e5533d','#3d7be5','#9b3de5','#e5a13d','#3db7a0'];for(let i=0;i<5;i++)PEOPLE.push({x:0,y:0,c:cols[i],ph:Math.random()*7});}mkPeople();
+function spawn(){const side=Math.random();let x,y;if(side<.4){x=-20;y=H*.2+Math.random()*H*.4;}else if(side<.8){x=W+20;y=H*.2+Math.random()*H*.4;}else{x=Math.random()*W;y=-20;}
+ants.push({x,y,sp:38+lvl*7+Math.random()*20,gold:Math.random()<.07,ph:Math.random()*9,wig:0});}
+function burst(x,y,n,c){for(let i=0;i<n;i++)crumbs.push({x,y,vx:(Math.random()-.5)*160,vy:-Math.random()*140,l:.7,c});}
+function start(){mode=1;score=0;hearts=3;lvl=1;resc=0;ants=[];rush=0;spawnT=.5;msg='Save the chocolate!';msgT=2;}
+function tap(px,py){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();
+if(mode!==1){start();return;}
+for(let i=ants.length-1;i>=0;i--){const a=ants[i];if((a.x-px)**2+(a.y-py)**2<38*38){const pts=(a.gold?50:10)*(rush>0?2:1);
+score+=pts;resc++;burst(a.x,a.y,8,a.gold?'#ffd54a':'#6b3f1d');a.gold?gold():pop();ants.splice(i,1);
+if(resc%8===0){lvl++;msg='Level '+lvl+'! Ants speed up!';msgT=2;lvlSfx();}
+if(resc%15===0){rush=5;msg='SUGAR RUSH! Double points!';msgT=2;}return;}}
+burst(px,py,3,'#fff');}
+addEventListener('pointerdown',e=>tap(e.clientX,e.clientY));
+function drawBin(){const b=BIN;X.fillStyle='#555';X.fillRect(b.x-b.r,b.y-b.r,b.r*2,b.r*1.9);X.fillStyle='#333';X.fillRect(b.x-b.r-4,b.y-b.r-10,b.r*2+8,14);
+X.fillStyle='#777';X.fillRect(b.x-b.r,b.y-b.r,b.r*2,8);X.font='20px sans-serif';X.textAlign='center';X.fillStyle='#ddd';X.fillText('🗑',b.x,b.y+8);}
+function drawAnt(a){const dx=BIN.x-a.x,dy=BIN.y-a.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d,ang=Math.atan2(uy,ux);
+X.save();X.translate(a.x,a.y);X.rotate(ang);const w=Math.sin(a.ph*14)*3;
+X.strokeStyle='#1a1a1a';X.lineWidth=1.5;for(let i=-1;i<=1;i++)for(const s of[-1,1]){X.beginPath();X.moveTo(i*5,0);X.lineTo(i*5+s*4+s*w*.4,10*s);X.stroke();}
+const body=a.gold?'#c9971a':'#222';X.fillStyle=body;
+X.beginPath();X.ellipse(-8,0,7,5,0,0,7);X.fill();X.beginPath();X.ellipse(0,0,5,4,0,0,7);X.fill();
+X.beginPath();X.arc(8,0,4,0,7);X.fill();X.strokeStyle=body;X.beginPath();X.moveTo(10,-2);X.lineTo(15,-7);X.moveTo(10,2);X.lineTo(15,7);X.stroke();
+X.fillStyle='#6b3f1d';X.fillRect(-11,-11,9,7);X.fillStyle=a.gold?'#ffe082':'#8a5a2b';X.fillRect(-11,-11,9,2);
+if(a.gold){X.fillStyle='rgba(255,230,120,.35)';X.beginPath();X.arc(0,0,16,0,7);X.fill();}
+X.restore();}
+function frame(t){requestAnimationFrame(frame);const dt=Math.min((t-last)/1000,.05);last=t;if(!AC)placeBin();placeBin();
+X.fillStyle='#6abf4b';X.fillRect(0,0,W,H);
+X.fillStyle='rgba(255,255,255,.06)';for(let i=0;i<W;i+=40)for(let j=0;j<H;j+=40)if((i/40+j/40)%2)X.fillRect(i,j,40,40);
+const bw=Math.min(W*.8,560),bh=Math.min(H*.42,320),bx=W/2-bw/2,by=H*.08;
+X.fillStyle='#d84a3a';X.fillRect(bx,by,bw,bh);X.fillStyle='rgba(255,255,255,.35)';
+for(let i=0;i<bw;i+=32)for(let j=0;j<bh;j+=32)if((i/32+j/32)%2)X.fillRect(bx+i,by+j,16,16);
+for(let i=0;i<PEOPLE.length;i++){const p=PEOPLE[i];p.x=bx+20+i*(bw-40)/4;p.y=by-8;const bob=Math.sin(t/300+p.ph)*2;
+X.fillStyle=p.c;X.beginPath();X.arc(p.x,p.y+bob,13,Math.PI,0);X.fill();
+X.fillStyle='#f2c088';X.beginPath();X.arc(p.x,p.y-14+bob,8,0,7);X.fill();
+X.fillStyle='#6b3f1d';X.fillRect(p.x-4,p.y-2+bob,8,5);}
+drawBin();
+if(mode===1){spawnT-=dt;if(spawnT<=0){spawn();spawnT=Math.max(.35,1.6-lvl*.12)+Math.random()*.5;}
+rush=Math.max(0,rush-dt);
+for(let i=ants.length-1;i>=0;i--){const a=ants[i];a.ph+=dt;const dx=BIN.x-a.x,dy=BIN.y-a.y,d=Math.hypot(dx,dy);
+if(d<BIN.r*.7){ants.splice(i,1);hearts--;burst(BIN.x,BIN.y-20,12,'#6b3f1d');drop();msg='An ant got chocolate!';msgT=1.5;
+if(hearts<=0){mode=2;best=Math.max(best,score);msg='';}continue;}
+a.x+=dx/d*a.sp*dt;a.y+=dy/d*a.sp*dt;}}
+for(let i=ants.length-1;i>=0;i--)drawAnt(ants[i]);
+for(let i=crumbs.length-1;i>=0;i--){const c=crumbs[i];c.l-=dt;if(c.l<=0){crumbs.splice(i,1);continue;}
+c.x+=c.vx*dt;c.y+=c.vy*dt;c.vy+=380*dt;X.fillStyle=c.c;X.globalAlpha=Math.max(c.l,0);X.fillRect(c.x-3,c.y-3,6,6);X.globalAlpha=1;}
+X.textAlign='center';
+if(mode===1){X.font='bold 18px sans-serif';X.fillStyle='#fff';X.textAlign='left';X.fillText('Score '+score,12,28);
+X.fillText('Level '+lvl,12,52);X.textAlign='right';X.fillText('❤'.repeat(hearts),W-12,28);
+if(rush>0){X.fillStyle='#ffb300';X.fillText('SUGAR RUSH '+rush.toFixed(1)+'s',W-12,52);}
+if(msgT>0){msgT-=dt;X.textAlign='center';X.font='bold 22px sans-serif';X.fillStyle='rgba(0,0,0,.6)';
+X.fillRect(W/2-170,H*.5-24,340,44);X.fillStyle='#fff';X.fillText(msg,W/2,H*.5+6);}}
+else{X.textAlign='center';X.fillStyle='rgba(0,0,0,.45)';X.fillRect(0,0,W,H);
+X.fillStyle='#fff';X.font='bold 40px sans-serif';X.fillText('🍫 Chocolate Dash',W/2,H*.3);
+X.font='18px sans-serif';
+if(mode===0){X.fillText('Ants are stealing chocolate to the dustbin!',W/2,H*.42);
+X.fillText('Tap ants to save pieces. Gold ants = 50 pts.',W/2,H*.48);
+X.fillText('Every 8 saves: level up. Every 15: Sugar Rush x2!',W/2,H*.54);
+X.fillStyle='#ffd54a';X.fillText('Tap to start',W/2,H*.66);}
+else{X.font='bold 30px sans-serif';X.fillText('Game Over',W/2,H*.4);
+X.font='20px sans-serif';X.fillText('Score: '+score+'   Best: '+best,W/2,H*.48);
+X.fillText('Level reached: '+lvl,W/2,H*.54);X.fillStyle='#ffd54a';X.fillText('Tap to try again',W/2,H*.66);}}}
+requestAnimationFrame(frame);
+</script></body></html>
